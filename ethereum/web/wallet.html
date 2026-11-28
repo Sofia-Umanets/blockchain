@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Перевод через MetaMask</title>
+<style>
+  :root { --bg: #fafafa; --fg: #1d1d1f; --muted: #6b6b70; --card: #fff; --line: #dcdce0; --accent: #3a5bd9; --ok: #1f7a3a; --err: #b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161618; --fg: #ececee; --muted: #a0a0a8; --card: #1f1f22; --line: #36363b; --accent: #7d97ff; --ok: #5cc37e; --err: #ff8a80; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 560px; margin: 40px auto; padding: 0 16px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+  input, select { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font: 15px ui-monospace, monospace; }
+  button { margin-top: 16px; padding: 10px 18px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-size: 15px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 12px 0 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-family: ui-monospace, monospace; word-break: break-all; }
+  .msg { margin-top: 12px; word-break: break-all; }
+  .hint { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
+  .ok { color: var(--ok); } .err { color: var(--err); }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Перевод через MetaMask</h1>
+
+  <section>
+    <h2>1. Подключение</h2>
+    <label for="net">Сеть</label>
+    <select id="net">
+      <option value="sepolia">Sepolia</option>
+      <option value="ephemery">Ephemery</option>
+    </select>
+    <p class="hint" id="netHint"></p>
+    <button id="connect">Подключить MetaMask и перейти в сеть</button>
+    <dl id="info" hidden>
+      <dt>Адрес</dt><dd id="account"></dd>
+      <dt>Сеть</dt><dd id="network"></dd>
+      <dt>Баланс</dt><dd id="balance"></dd>
+    </dl>
+    <div id="connectMsg" class="msg"></div>
+  </section>
+
+  <section>
+    <h2>2. Перевод</h2>
+    <label for="to">Адрес получателя</label>
+    <input id="to" placeholder="0x..." autocomplete="off">
+    <label for="amount" id="amountLabel">Сумма</label>
+    <input id="amount" value="0.01" inputmode="decimal">
+    <button id="send" disabled>Отправить</button>
+    <div id="sendMsg" class="msg"></div>
+  </section>
+
+  <section>
+    <h2>3. Токен ELT (задание 7)</h2>
+    <p class="hint">Контракт 0x8Bf4C4e63f7202954605960fc5Df0C9557f13c45 в сети Ephemery 166</p>
+    <button id="watch">Добавить токен ELT в MetaMask</button>
+    <div id="watchMsg" class="msg"></div>
+  </section>
+</main>
+
+<script>
+// Ephemery перезапускается каждые 28 дней, и номер сети меняется (сейчас цикл 166).
+const NETWORKS = {
+  sepolia: {
+    params: {
+      chainId: '0xaa36a7', // 11155111
+      chainName: 'Sepolia',
+      nativeCurrency: { name: 'Sepolia Ether', symbol: 'SepoliaETH', decimals: 18 },
+      rpcUrls: ['https://ethereum-sepolia-rpc.publicnode.com'],
+      blockExplorerUrls: ['https://sepolia.etherscan.io'],
+    },
+    hint: 'RPC: ethereum-sepolia-rpc.publicnode.com',
+  },
+  ephemery: {
+    params: {
+      chainId: '0x259c756', // 39438166
+      chainName: 'Ephemery 166',
+      nativeCurrency: { name: 'Ephemery Ether', symbol: 'ETH', decimals: 18 },
+      // Ваша нода geth. Адрес localhost, а не 127.0.0.1: MetaMask не дает добавить
+      // вторую сеть с тем же RPC, а 127.0.0.1:8545 занят сетью прошлого цикла (39438165).
+      rpcUrls: ['http://localhost:8545'],
+      blockExplorerUrls: ['https://explorer.ephemery.dev'],
+    },
+    hint: 'RPC: http://localhost:8545 (локальная нода geth)',
+  },
+};
+const $ = (id) => document.getElementById(id);
+let account = null;
+const net = () => NETWORKS[$('net').value];
+
+function show(el, text, cls) { el.className = 'msg ' + (cls || ''); el.innerHTML = text; }
+
+function toWei(str) {
+  const s = str.trim().replace(',', '.');
+  if (!/^\d+(\.\d{1,18})?$/.test(s)) throw new Error('Сумма должна быть числом, например 0.01');
+  const [whole, frac = ''] = s.split('.');
+  return BigInt(whole) * 10n ** 18n + BigInt(frac.padEnd(18, '0'));
+}
+
+function fromWei(wei) {
+  const whole = wei / 10n ** 18n;
+  const frac = (wei % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, '');
+  return frac ? `${whole}.${frac}` : `${whole}`;
+}
+
+async function switchNetwork() {
+  const p = net().params;
+  try {
+    await ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: p.chainId }] });
+  } catch (e) {
+    if (e.code !== 4902) throw e; // 4902: кошелёк не знает эту сеть, добавляем
+    await ethereum.request({ method: 'wallet_addEthereumChain', params: [p] });
+  }
+}
+
+async function refresh() {
+  const p = net().params;
+  const chainId = await ethereum.request({ method: 'eth_chainId' });
+  const ok = chainId.toLowerCase() === p.chainId;
+  $('account').textContent = account;
+  $('network').textContent = ok ? `${p.chainName} (${parseInt(p.chainId, 16)})` : `другая сеть (${parseInt(chainId, 16)}), нажмите кнопку подключения ещё раз`;
+  $('network').className = ok ? 'ok' : 'err';
+  $('balance').textContent = '…';
+  if (ok) {
+    const bal = BigInt(await ethereum.request({ method: 'eth_getBalance', params: [account, 'latest'] }));
+    $('balance').textContent = fromWei(bal) + ' ' + p.nativeCurrency.symbol;
+  } else {
+    $('balance').textContent = '—';
+  }
+  $('info').hidden = false;
+  $('send').disabled = !ok;
+}
+
+function onNetChange() {
+  $('netHint').textContent = net().hint;
+  $('amountLabel').textContent = 'Сумма, ' + net().params.nativeCurrency.symbol;
+  $('send').disabled = true;
+  show($('sendMsg'), '');
+  if (account) refresh().catch(() => {});
+}
+$('net').onchange = onNetChange;
+onNetChange();
+
+$('connect').onclick = async () => {
+  if (!window.ethereum) {
+    show($('connectMsg'), 'MetaMask не найден. Откройте страницу в том браузере, где установлен MetaMask.', 'err');
+    return;
+  }
+  try {
+    [account] = await ethereum.request({ method: 'eth_requestAccounts' });
+    await switchNetwork();
+    await refresh();
+    show($('connectMsg'), 'Готово.', 'ok');
+  } catch (e) {
+    show($('connectMsg'), 'Ошибка: ' + (e.message || e), 'err');
+  }
+};
+
+$('send').onclick = async () => {
+  const to = $('to').value.trim();
+  try {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(to)) throw new Error('Адрес должен начинаться с 0x и содержать 40 шестнадцатеричных символов');
+    if (to.toLowerCase() === account.toLowerCase()) throw new Error('Это ваш же адрес MetaMask, укажите адрес получателя');
+    const value = toWei($('amount').value);
+    if (value === 0n) throw new Error('Сумма должна быть больше нуля');
+    await switchNetwork();
+    show($('sendMsg'), 'Подтвердите перевод в окне MetaMask…');
+    const hash = await ethereum.request({
+      method: 'eth_sendTransaction',
+      params: [{ from: account, to, value: '0x' + value.toString(16) }],
+    });
+    const url = `${net().params.blockExplorerUrls[0]}/tx/${hash}`;
+    show($('sendMsg'), `Отправлено. Хеш: ${hash}<br><a href="${url}" target="_blank" rel="noopener">Открыть в обозревателе блоков</a> (подтверждение занимает около 15 секунд)`, 'ok');
+    setTimeout(() => refresh().catch(() => {}), 20000);
+  } catch (e) {
+    show($('sendMsg'), 'Ошибка: ' + (e.message || e), 'err');
+  }
+};
+
+// Задание 7: добавление токена в MetaMask стандартным запросом wallet_watchAsset (EIP-747).
+const TOKEN = { address: '0x8Bf4C4e63f7202954605960fc5Df0C9557f13c45', symbol: 'ELT', decimals: 18 };
+
+$('watch').onclick = async () => {
+  if (!window.ethereum) {
+    show($('watchMsg'), 'MetaMask не найден. Откройте страницу в том браузере, где установлен MetaMask.', 'err');
+    return;
+  }
+  try {
+    $('net').value = 'ephemery';
+    onNetChange();
+    [account] = await ethereum.request({ method: 'eth_requestAccounts' });
+    await switchNetwork();
+    await refresh();
+    show($('watchMsg'), 'Подтвердите добавление токена в окне MetaMask…');
+    const added = await ethereum.request({ method: 'wallet_watchAsset', params: { type: 'ERC20', options: TOKEN } });
+    show($('watchMsg'), added ? 'Токен ELT добавлен в MetaMask.' : 'Добавление отменено.', added ? 'ok' : 'err');
+  } catch (e) {
+    show($('watchMsg'), 'Ошибка: ' + (e.message || e), 'err');
+  }
+};
+
+if (window.ethereum) {
+  ethereum.on('chainChanged', () => account && refresh().catch(() => {}));
+  ethereum.on('accountsChanged', (a) => { account = a[0] || null; if (account) refresh().catch(() => {}); });
+}
+</script>
+</body>
+</html>
