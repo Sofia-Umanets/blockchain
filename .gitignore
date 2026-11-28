@@ -5,3 +5,33 @@ multisig.json
 venv/ 
 __pycache__/
 *.wif
+
+# Ethereum: ключи и данные нод
+ethereum/dev-data/
+ethereum/dev-pass.txt
+ethereum/ephemery/geth/
+ethereum/ephemery/lighthouse/
+ethereum/ephemery/config/
+ethereum/ephemery/lh-testnet/
+ethereum/ephemery/jwt.hex
+ethereum/ephemery/*.log
+ethereum/ephemery166/geth/
+ethereum/ephemery166/lighthouse/
+ethereum/ephemery166/config/
+ethereum/ephemery166/lh-testnet/
+ethereum/ephemery166/jwt.hex
+ethereum/ephemery166/*.log
+
+# Задания 5–7: закрытые ключи и зависимости
+.env
+node_modules/
+ethereum/ephemery166/node-pass.txt
+# результат компиляции (npm run build), создается заново
+ethereum/js/build/
+
+# Задание 8 (dao): результаты сборки и тестов, создаются заново
+dao/artifacts/
+dao/cache/
+dao/coverage/
+dao/types/
+dao/.env
