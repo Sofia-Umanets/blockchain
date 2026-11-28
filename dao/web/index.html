@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DAO учредителей</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>DAO учредителей</h1>
+          <div class="muted">
+            Сеть <span id="netName"></span>, контракт
+            <a id="contractLink" class="mono" target="_blank" rel="noopener"></a>
+          </div>
+        </div>
+        <div class="account">
+          <button id="connect">Подключить MetaMask</button>
+          <div id="me" class="muted"></div>
+        </div>
+      </header>
+
+      <section>
+        <h2>Учредители</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Адрес</th>
+              <th>Голосов</th>
+              <th>Доля</th>
+            </tr>
+          </thead>
+          <tbody id="founders"></tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>Голосования</h2>
+        <div id="proposals" class="muted">Загрузка...</div>
+      </section>
+
+      <section id="newProposal" hidden>
+        <h2>Новое голосование</h2>
+        <label for="pTitle">Вопрос</label>
+        <input id="pTitle" placeholder="Например: куда направить бюджет" />
+        <label>Варианты ответа</label>
+        <div id="pOptions"></div>
+        <button id="addOption" class="ghost small" type="button">+ Добавить вариант</button>
+        <div class="row">
+          <div>
+            <label for="pDeadline">Срок окончания</label>
+            <input id="pDeadline" type="datetime-local" />
+          </div>
+          <div class="fit">
+            <button id="create">Создать голосование</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Передача голосов</h2>
+        <p class="muted hint">
+          Передача выполняется, когда согласны учредители с суммой голосов больше 50%. Автор запроса
+          согласен автоматически.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>№</th>
+              <th>Кто → кому</th>
+              <th>Голосов</th>
+              <th>Согласие</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="transfers"></tbody>
+        </table>
+        <div id="newTransfer" hidden>
+          <div class="row">
+            <div class="wide">
+              <label for="tTo">Адрес нового учредителя</label>
+              <input id="tTo" class="mono" placeholder="0x..." />
+            </div>
+            <div class="narrow">
+              <label for="tAmount">Сколько голосов</label>
+              <input id="tAmount" type="number" min="1" step="1" />
+            </div>
+            <div class="fit">
+              <button id="request">Предложить передачу</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div id="status"></div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/web3@4.16.0/dist/web3.min.js"></script>
+    <script src="dao-config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

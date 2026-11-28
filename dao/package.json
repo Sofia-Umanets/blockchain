@@ -1,0 +1,24 @@
+{
+  "name": "dao",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Задание 8: DAO учредителей с голосованиями и передачей голосов",
+  "scripts": {
+    "build": "hardhat build",
+    "test": "hardhat test",
+    "deploy": "hardhat build && node scripts/deploy.js",
+    "check": "hardhat build && node scripts/testnet-check.js",
+    "web": "npx --yes serve web -l 8091 --no-clipboard"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox-mocha-ethers": "^4.0.0",
+    "chai": "^6.3.0",
+    "ethers": "^6.17.0",
+    "hardhat": "^3.22.0",
+    "mocha": "^12.0.3"
+  },
+  "dependencies": {
+    "web3": "^4.16.0"
+  }
+}
