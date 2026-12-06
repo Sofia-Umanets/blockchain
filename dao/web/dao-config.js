@@ -1,5 +1,5 @@
 window.DAO = {
-  "address": "0xB6259A2EB68EB2F3A549E28A574c774aD543eEEd",
+  "address": "0x69C82170dc551c4E5CfeEFb2E33c255425fcc90F",
   "chainId": "0x259c756",
   "chainName": "Ephemery 166",
   "rpcUrl": "https://rpc.ephemery.dev",
