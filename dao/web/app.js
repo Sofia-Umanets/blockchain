@@ -145,7 +145,9 @@ async function refresh() {
       )
       .join("");
 
-    const ids = [...Array(Number(pCount)).keys()].reverse();
+    const ids = [...Array(Number(pCount)).keys()]
+      .filter((id) => !cfg.hiddenProposalIds?.includes(id))
+      .reverse();
     const proposals = await Promise.all(
       ids.map(async (id) => {
         const [p, r, voted, weight] = await Promise.all([
@@ -157,7 +159,7 @@ async function refresh() {
         return renderProposal(id, p, r, voted, weight, now);
       }),
     );
-    $("proposals").innerHTML = proposals.join("") || "Голосований пока нет";
+    $("proposals").innerHTML = proposals.join("") || "Нет голосований для просмотра";
     $("proposals").classList.toggle("muted", proposals.length === 0);
 
     const tIds = [...Array(Number(tCount)).keys()].reverse();
